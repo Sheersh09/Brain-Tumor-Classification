@@ -17,7 +17,7 @@ from data_preprocessing import preprocess_image
 
 
 def build_split(split_dir: str):
-    images, labels = [], []
+    images, labels, rel_paths = [], [], []
     for class_idx, class_name in enumerate(CLASS_NAMES):
         class_dir = os.path.join(split_dir, class_name)
         if not os.path.isdir(class_dir):
@@ -36,7 +36,11 @@ def build_split(split_dir: str):
                 continue
             images.append(img)
             labels.append(class_idx)
-    return np.array(images, dtype=np.uint8), np.array(labels, dtype=np.int64)
+            # Remember which file each row came from, so evaluation can later
+            # drop test images that leak from the training set (check_leakage.py).
+            rel_paths.append(f"{os.path.basename(split_dir)}/{class_name}/{fname}")
+    return (np.array(images, dtype=np.uint8), np.array(labels, dtype=np.int64),
+            np.array(rel_paths))
 
 
 def _report_counts(name, labels, expected):
@@ -53,14 +57,15 @@ if __name__ == "__main__":
     os.makedirs(PROCESSED_DIR, exist_ok=True)
 
     print("Processing training split...")
-    x_train, y_train = build_split(TRAIN_DIR)
+    x_train, y_train, _ = build_split(TRAIN_DIR)
     print("Processing testing split...")
-    x_test, y_test = build_split(TEST_DIR)
+    x_test, y_test, test_files = build_split(TEST_DIR)
 
     np.save(os.path.join(PROCESSED_DIR, "x_train.npy"), x_train)
     np.save(os.path.join(PROCESSED_DIR, "y_train.npy"), y_train)
     np.save(os.path.join(PROCESSED_DIR, "x_test.npy"), x_test)
     np.save(os.path.join(PROCESSED_DIR, "y_test.npy"), y_test)
+    np.save(os.path.join(PROCESSED_DIR, "test_files.npy"), test_files)
 
     print(f"\nSaved to {PROCESSED_DIR}")
     print(f"Train shape: {x_train.shape}  Test shape: {x_test.shape}")

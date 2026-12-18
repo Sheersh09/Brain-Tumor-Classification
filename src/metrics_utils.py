@@ -51,3 +51,34 @@ def save_confusion_matrix(y_true, y_pred, class_names, out_path, title=None):
     plt.savefig(out_path, dpi=150)
     plt.close()
     return cm
+
+
+def accuracy_on(y_true, y_pred, mask):
+    """Accuracy restricted to the rows where `mask` is True."""
+    mask = np.asarray(mask, dtype=bool)
+    return float((np.asarray(y_true)[mask] == np.asarray(y_pred)[mask]).mean()) if mask.any() else float("nan")
+
+
+def expected_calibration_error(probs, y_true, n_bins: int = 15):
+    """
+    ECE: bucket predictions by confidence (max softmax prob) and compare each
+    bucket's average confidence with its actual accuracy. 0 = perfectly
+    calibrated ("90% confident" really is right 90% of the time).
+    Returns (ece, bin_confidence, bin_accuracy, bin_counts) for plotting.
+    """
+    probs, y_true = np.asarray(probs), np.asarray(y_true)
+    conf = probs.max(axis=1)
+    correct = (probs.argmax(axis=1) == y_true).astype(float)
+    edges = np.linspace(0, 1, n_bins + 1)
+    ece, bin_conf, bin_acc, bin_n = 0.0, [], [], []
+    for lo, hi in zip(edges[:-1], edges[1:]):
+        in_bin = (conf > lo) & (conf <= hi)
+        n = int(in_bin.sum())
+        bin_n.append(n)
+        if n == 0:
+            bin_conf.append(np.nan), bin_acc.append(np.nan)
+            continue
+        c, a = conf[in_bin].mean(), correct[in_bin].mean()
+        bin_conf.append(c), bin_acc.append(a)
+        ece += n / len(conf) * abs(a - c)
+    return float(ece), np.array(bin_conf), np.array(bin_acc), np.array(bin_n)

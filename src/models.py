@@ -25,13 +25,16 @@ BACKBONE_CONSTRUCTORS = {
 
 
 def build_model(backbone_name: str, image_size: int = IMAGE_SIZE, num_classes: int = 4,
-                 trainable_base: bool = True) -> tf.keras.Model:
+                 trainable_base: bool = True, pretrained: bool = True) -> tf.keras.Model:
+    """`pretrained=False` starts from random weights: only for offline smoke
+    tests. Real runs need ImageNet weights, which is the whole point of
+    transfer learning (see docs/CONCEPTS.md)."""
     key = backbone_name.lower()
     if key not in BACKBONE_CONSTRUCTORS:
         raise ValueError(f"Unknown backbone '{backbone_name}'. Choose from {list(BACKBONE_CONSTRUCTORS)}")
 
     base = BACKBONE_CONSTRUCTORS[key](
-        include_top=False, weights="imagenet", input_shape=(image_size, image_size, 3)
+        include_top=False, weights="imagenet" if pretrained else None, input_shape=(image_size, image_size, 3)
     )
     base.trainable = trainable_base
 

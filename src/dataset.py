@@ -62,3 +62,35 @@ def make_tf_dataset(images, labels, training: bool, batch_size: int, augment_tes
         ds = ds.map(map_fn, num_parallel_calls=tf.data.AUTOTUNE)
     ds = ds.batch(batch_size).prefetch(tf.data.AUTOTUNE)
     return ds
+
+
+# ---------------------------------------------------------------------------
+# Leakage-aware evaluation helpers (see check_leakage.py)
+# ---------------------------------------------------------------------------
+from config import PROJECT_ROOT  # noqa: E402
+
+CLEAN_TEST_LIST = os.path.join(PROJECT_ROOT, "results", "leakage", "clean_test_files.txt")
+
+
+def _split_key(path: str) -> str:
+    """'anything/Testing/glioma/x.jpg' -> 'Testing/glioma/x.jpg' (works with any RAW_DIR)."""
+    return "/".join(path.replace("\\", "/").split("/")[-3:])
+
+
+def load_test_files():
+    """Test-set file names in the same row order as x_test.npy (None if not cached)."""
+    path = os.path.join(PROCESSED_DIR, "test_files.npy")
+    return np.load(path) if os.path.exists(path) else None
+
+
+def clean_test_mask(test_files):
+    """
+    Boolean mask over the test rows: True = this test image has NO exact or
+    near duplicate in the training set. Returns None if the leakage audit
+    hasn't been run or the file list isn't available.
+    """
+    if test_files is None or not os.path.exists(CLEAN_TEST_LIST):
+        return None
+    with open(CLEAN_TEST_LIST) as f:
+        clean = {_split_key(line.strip()) for line in f if line.strip()}
+    return np.array([_split_key(str(p)) in clean for p in test_files])

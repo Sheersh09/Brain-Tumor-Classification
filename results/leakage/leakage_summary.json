@@ -1,0 +1,33 @@
+{
+  "train_images": 5712,
+  "test_images": 1311,
+  "near_duplicate_threshold_bits": "10/256",
+  "exact_duplicates_in_train": 103,
+  "near_duplicates_in_train": 375,
+  "total_leaked_test_images": 478,
+  "leaked_pct": 36.5,
+  "label_conflicts": 0,
+  "clean_test_images": 833,
+  "per_class": {
+    "glioma": {
+      "test_images": 300,
+      "leaked": 0,
+      "leaked_pct": 0.0
+    },
+    "meningioma": {
+      "test_images": 306,
+      "leaked": 109,
+      "leaked_pct": 35.6
+    },
+    "notumor": {
+      "test_images": 405,
+      "leaked": 364,
+      "leaked_pct": 89.9
+    },
+    "pituitary": {
+      "test_images": 300,
+      "leaked": 5,
+      "leaked_pct": 1.7
+    }
+  }
+}

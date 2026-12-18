@@ -20,14 +20,20 @@ Thumbs.db
 !.env.example
 kaggle.json
 
-# Generated processed datasets
+# Datasets: downloaded by src/download_data.py, never committed
+data/raw/
 data/processed/
 
 # Generated trained models
 saved_models/
+
+# Colab download bundle
+results.zip
 
 # Keep existing results, but exclude temporary files
 *.log
 *.tmp
 .ipynb_checkpoints/
 
+
+# Large per-model prediction dumps are small (KBs) and ARE committed, so evaluate.py can run without a GPU.
