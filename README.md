@@ -27,6 +27,29 @@ Classify a brain MRI slice as **glioma, meningioma, pituitary tumor or no tumor*
 
 ---
 
+## How it works
+
+```mermaid
+flowchart LR
+    A[Kaggle MRI dataset<br/>7,023 images] --> B[Leakage audit<br/>MD5 + perceptual hash]
+    A --> C[Preprocess<br/>crop brain · resize 128² · 3 channels]
+    C --> D[Fine-tune 6 CNNs<br/>ImageNet weights + new head]
+    D --> E[Evaluate<br/>official vs deduplicated test set]
+    B --> E
+    E --> F[Calibration<br/>ECE · reliability]
+    E --> G[Grad-CAM<br/>where the model looks]
+```
+
+1. **Leakage audit.** Every test image is hashed and compared with every training image: MD5 finds exact copies, a 256-bit perceptual hash finds near-copies (re-saved or brightened). Result: a list of the 833 test images with no copy in training.
+2. **Preprocessing.** Blur → threshold → largest contour finds the brain, so the image is cropped to it and the black background is dropped. It's then resized to 128×128 and the gray channel copied into 3 channels, because ImageNet models expect RGB.
+3. **Model.** A pretrained backbone (Xception, VGG16, ResNet50, InceptionV3, DenseNet121 or MobileNetV2) feeds the paper's head: Flatten → Dropout → Dense(128) → Dropout → Softmax(4). The whole network is fine-tuned for 5 epochs with Adam (lr 1e-4) and random brightness/contrast augmentation.
+4. **Evaluation.** Each model is scored on the official test set *and* on the deduplicated one, with per-class precision/recall/F1, confusion matrices and ROC-AUC. The gap between the two scores shows how much of the accuracy comes from memorised duplicates.
+5. **Trust checks.** Calibration (ECE) tests whether "95% confident" really means right 95% of the time. Grad-CAM highlights the regions that drove each prediction, which helps catch a model that's right for the wrong reason.
+
+Why each step is done this way: [docs/CONCEPTS.md](docs/CONCEPTS.md).
+
+---
+
 ## Results
 
 ### Official test set (1,311 images, as in the paper)
