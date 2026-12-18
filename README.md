@@ -1,6 +1,21 @@
-# Brain Tumor MRI Classification — Paper Reproduction & Leakage Audit
+# Brain Tumor MRI Classification: reproducing a 2025 paper and auditing its benchmark
 
-Reproduction of Disci, Gurcan & Soylu, *"Advanced Brain Tumor Classification in MR Images Using Transfer Learning and Pre-Trained Deep CNN Models"* (Cancers, 2025). Six ImageNet CNNs are fine-tuned to classify brain MRI slices into **glioma, meningioma, pituitary tumor, or no tumor**. The project then asks how far that headline accuracy can be trusted.
+![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white)
+![TensorFlow](https://img.shields.io/badge/TensorFlow-2.x-FF6F00?logo=tensorflow&logoColor=white)
+![Keras](https://img.shields.io/badge/Keras-6_CNN_backbones-D00000?logo=keras&logoColor=white)
+![OpenCV](https://img.shields.io/badge/OpenCV-preprocessing-5C3EE8?logo=opencv&logoColor=white)
+![Colab](https://img.shields.io/badge/Trained_on-Colab_T4_%28free%29-F9AB00?logo=googlecolab&logoColor=white)
+![License](https://img.shields.io/badge/license-MIT-green)
+
+Classify a brain MRI slice as **glioma, meningioma, pituitary tumor or no tumor**. I reproduced a 2025 *Cancers* paper by fine-tuning six ImageNet CNNs, reached **98.2%** test accuracy with Xception, and then checked whether that number holds up. It doesn't, fully: **36.5% of the benchmark's test images are copies of training images**. So the project also measures accuracy on a deduplicated test set, checks calibration, and uses **Grad-CAM** to show where each model looks. Everything runs on a free Colab GPU.
+
+<p align="center">
+  <img src="docs/assets/hero.png" alt="Example MRI slices for the four classes" width="900">
+</p>
+
+<p align="center">
+  <a href="https://colab.research.google.com/github/Sheersh09/Brain-Tumor-Classification/blob/main/notebooks/train_colab.ipynb"><img src="https://colab.research.google.com/assets/colab-badge.svg" alt="Open In Colab"></a>
+</p>
 
 **Highlights**
 - **Reproduced the paper's results**: Xception reaches **98.2%** test accuracy (paper: 95.3% test / 98.7% "weighted average"), and the pattern across models matches.
@@ -106,7 +121,7 @@ Generated at runtime and not committed: `data/` (raw + processed images) and `sa
 
 ### Option A: Google Colab (recommended, no local GPU needed)
 
-Open [`notebooks/train_colab.ipynb`](notebooks/train_colab.ipynb) in Colab, select a **T4 GPU** runtime and run all cells. It downloads the data, runs the leakage audit, trains all six models, evaluates them, and gives you a `results.zip` to commit back. Takes about 30–45 minutes.
+Click [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/Sheersh09/Brain-Tumor-Classification/blob/main/notebooks/train_colab.ipynb) (or open [`notebooks/train_colab.ipynb`](notebooks/train_colab.ipynb) in Colab), select a **T4 GPU** runtime and run all cells. It downloads the data, runs the leakage audit, trains all six models, evaluates them, and gives you a `results.zip` to commit back. Takes about 30–45 minutes.
 
 ### Option B: local
 
@@ -151,7 +166,7 @@ Because 1–3 are judgment calls, the aim is to reproduce the paper's *pattern* 
 
 - **Leakage:** official test scores are inflated (see above). Even the deduplicated set can't exclude same-patient slices without patient IDs.
 - **Single-source evaluation:** no external test set from a different hospital or scanner, so robustness to new scanners is unknown.
-- **Shortcut risk:** most *no tumor* images come from a different source than the tumor images, so a model can partly learn "which source" instead of "which pathology". Grad-CAM helps check this, but can't rule it out.
+- **Shortcut risk:** most *no tumor* images come from a different source than the tumor images, and you can see it: they're mostly bright FLAIR/T2-style scans, while the tumor classes are mostly dark contrast-enhanced T1 (compare the hero image). A model can partly learn "which source" instead of "which pathology". Grad-CAM helps check this, but can't rule it out.
 - **Preprocessing:** all backbones get `[0, 1]` inputs (the paper's choice) instead of each model's expected input range. This likely hurts MobileNetV2 most ([CONCEPTS §4](docs/CONCEPTS.md#4-the-six-backbones-and-what-makes-each-one-different)).
 - **No validation set,** following the paper. So no early stopping, and calibration can't be fixed without touching the test set.
 - **Classification only:** it doesn't locate or measure the tumor.
