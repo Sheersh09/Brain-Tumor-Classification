@@ -34,7 +34,7 @@ def _plot_comparison(df: pd.DataFrame):
                         height=h, color="#DD8452", label="Deduplicated test set")
         for bar, value in zip(bars, plot_df["clean_testing_accuracy"]):
             plt.text(value, bar.get_y() + bar.get_height() / 2, f" {value:.3f}", va="center", fontsize=8)
-        plt.legend(loc="lower right")
+        plt.legend(loc="upper center", bbox_to_anchor=(0.5, -0.12), ncol=2, frameon=False)
     plt.yticks(list(y), plot_df["model"])
     plt.xlim(0, 1.08)
     plt.xlabel("Test accuracy")

@@ -7,7 +7,7 @@
 ![Colab](https://img.shields.io/badge/Trained_on-Colab_T4_%28free%29-F9AB00?logo=googlecolab&logoColor=white)
 ![License](https://img.shields.io/badge/license-MIT-green)
 
-Classify a brain MRI slice as **glioma, meningioma, pituitary tumor or no tumor**. I reproduced a 2025 *Cancers* paper by fine-tuning six ImageNet CNNs, reached **98.2%** test accuracy with Xception, and then checked whether that number holds up. It doesn't, fully: **36.5% of the benchmark's test images are copies of training images**. So the project also measures accuracy on a deduplicated test set, checks calibration, and uses **Grad-CAM** to show where each model looks. Everything runs on a free Colab GPU.
+Classify a brain MRI slice as **glioma, meningioma, pituitary tumor or no tumor**. I reproduced a 2025 *Cancers* paper by fine-tuning six ImageNet CNNs, reached **98.3%** test accuracy (InceptionV3), and then checked whether that number holds up. **36.5% of the benchmark's test images turned out to be copies of training images.** On those copies the models score 98–100%; on the 833 clean images, every model scores lower. The project also checks calibration, and uses **Grad-CAM** to show where each model looks. Everything runs on a free Colab GPU.
 
 <p align="center">
   <img src="docs/assets/hero.png" alt="Example MRI slices for the four classes" width="900">
@@ -18,9 +18,9 @@ Classify a brain MRI slice as **glioma, meningioma, pituitary tumor or no tumor*
 </p>
 
 **Highlights**
-- **Reproduced the paper's results**: Xception reaches **98.2%** test accuracy (paper: 95.3% test / 98.7% "weighted average"), and the pattern across models matches.
-- **Found train/test leakage in the benchmark**: **36.5%** of test images (478 / 1,311) are exact or near-exact copies of training images, including **90%** of the *no tumor* test set. Added a deduplicated evaluation to measure how much this inflates accuracy.
-- **Beyond accuracy**: calibration analysis (ECE, reliability diagrams) and **Grad-CAM** heatmaps showing which regions drive each prediction.
+- **Reproduced the paper**: all five large CNNs reach 95.8–98.3% test accuracy (paper's best: 95.3% test / 98.7% "weighted average" for Xception).
+- **Found train/test leakage in the benchmark**: **36.5%** of test images (478 / 1,311) are exact or near-exact copies of training images, including **90%** of the *no tumor* test set. On the deduplicated test set, every model drops: by 0.9–2.2 points for the strong models and **9.4 points** for MobileNetV2.
+- **Beyond accuracy**: ROC-AUC, calibration (ECE ≤ 0.024 for the strong models, but **73–84% average confidence on wrong answers**), and **Grad-CAM** heatmaps showing which regions drive each prediction.
 - **Documented reasoning**: every ambiguity in the paper and every design decision is written down ([assumptions](#paper-ambiguities-and-the-assumptions-taken), [docs/CONCEPTS.md](docs/CONCEPTS.md)).
 
 > ⚠️ Research and learning project. **Not a medical device** and not for clinical use.
@@ -52,31 +52,27 @@ Why each step is done this way: [docs/CONCEPTS.md](docs/CONCEPTS.md).
 
 ## Results
 
-### Official test set (1,311 images, as in the paper)
+Each model was trained once with the paper's setup (128×128 input, 5 epochs, Adam lr 1e-4, full fine-tuning) on a Colab T4, then scored on three subsets of the test set:
 
-| Model | Test accuracy | Macro F1 | Recall: glioma | meningioma | no tumor | pituitary |
+| Model | Official test<br/>(1,311 images) | **Deduplicated test**<br/>(833 images) | Leaked images only<br/>(478 images) | ROC-AUC | ECE | Avg. confidence<br/>when wrong |
 |---|---|---|---|---|---|---|
-| **Xception** | **0.982** | **0.981** | 0.950 | 0.977 | 1.000 | 0.997 |
-| VGG16 | 0.974 | 0.973 | 0.970 | 0.951 | 0.993 | 0.977 |
-| DenseNet121 | 0.973 | 0.972 | 0.993 | 0.935 | 0.995 | 0.963 |
-| InceptionV3 | 0.964 | 0.962 | 0.927 | 0.971 | 0.995 | 0.953 |
-| ResNet50 | 0.955 | 0.952 | 0.980 | 0.869 | 0.998 | 0.960 |
-| MobileNetV2 | 0.841 | 0.834 | 0.807 | 0.810 | 1.000 | 0.693 |
+| **InceptionV3** | **0.983** | **0.974** | 1.000 | 0.999 | 0.008 | 0.73 |
+| ResNet50 | 0.973 | 0.964 | 0.990 | 0.999 | 0.011 | 0.73 |
+| VGG16 | 0.967 | 0.950 | 0.998 | 0.998 | 0.012 | 0.74 |
+| DenseNet121 | 0.958 | 0.945 | 0.981 | 0.998 | 0.024 | 0.81 |
+| Xception | 0.963 | 0.941 | 1.000 | 0.998 | 0.024 | 0.79 |
+| MobileNetV2 | 0.771 | 0.677 | 0.935 | 0.974 | 0.160 | 0.84 |
 
-128×128 input, 5 epochs, Adam (lr 1e-4), full fine-tuning: the paper's setup. Full reports are in `results/tables/`, confusion matrices in `results/plots/`.
+![Official vs deduplicated test accuracy](results/plots/model_comparison_bar.png)
 
-**Something to notice:** every model, including MobileNetV2 at 84% overall, scores 99–100% recall on *no tumor*. That is also the class with the most leakage (below).
+**What the numbers say**
 
-![Model comparison](results/plots/model_comparison_bar.png)
+1. **Every model is worse on images it hasn't seen before.** The strong models lose 0.9–2.2 points on the deduplicated set. The real ranking is the orange bars, not the blue ones.
+2. **The leaked images are nearly free points.** Accuracy on the 478 duplicated test images is 98–100% for every large model. Even MobileNetV2, at 67.7% on clean images, scores 93.5% on the duplicates. That gap is memorisation, not generalisation.
+3. **Rankings between close models aren't stable.** In an earlier run with identical settings, Xception came first at 98.2%; here it's fourth at 96.3%. With one run per model and 5 epochs, differences of 1–2 points are within run-to-run noise. A fair ranking needs several seeds per model.
+4. **Calibrated on average, overconfident when wrong.** ECE is low (≤ 0.024) for the five large models, but their mistakes still come with 73–84% average confidence. So raw softmax confidence can't be used on its own to flag cases for human review.
 
-### Deduplicated test set (833 images with no copy in training)
-
-Run [`notebooks/train_colab.ipynb`](notebooks/train_colab.ipynb) to fill in this table. `train.py` now reports both scores for every model, and `run_all_models.py` puts them side by side.
-
-| Model | Official test acc. | Deduplicated test acc. | Gap |
-|---|---|---|---|
-| Xception | 0.982 | *pending re-run* | |
-| … | | | |
+Per-model reports, predictions and confusion matrices are in `results/tables/` and `results/plots/`. `results/tables/evaluation_summary.csv` holds the calibration and ROC-AUC numbers.
 
 ---
 

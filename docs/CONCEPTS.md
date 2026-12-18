@@ -63,8 +63,8 @@ MRI is far from ImageNet (grayscale, medical texture), so fine-tuning everything
 **Skip connections:** in a very deep network, the gradient signal shrinks as it's multiplied back through many layers. With `F(x) + x`, the gradient always has a direct path back through the `+ x`, so early layers keep learning.
 
 ### Reading our results through these ideas
-- **Xception was best (98.2% official test).** It's efficient, and its separable convs suit fine-tuning on small data.
-- **MobileNetV2 was clearly worst (84.1%).** One likely contributor: every model here gets pixels scaled to `[0, 1]` (the paper's preprocessing). But Keras' pretrained models each expect a specific input range: Xception, InceptionV3 and MobileNetV2 expect `[-1, 1]`; ResNet50 and VGG16 expect ImageNet-mean-subtracted BGR; DenseNet expects mean/std-normalised input. A mismatch shifts every activation away from what the pretrained weights were tuned for. Larger models absorb that during fine-tuning more easily than a tiny one. MobileNetV2 also faces tough conditions at 128×128 with batch size 20 and only 5 epochs. Testing this hypothesis means re-running with each model's own `preprocess_input`, which is a good next experiment.
+- **InceptionV3, ResNet50 and VGG16 led the final run** (97.4%, 96.4% and 95.0% on the deduplicated test set). Xception led an earlier run with identical settings, then came fourth in this one. With one run per model and only 5 epochs, a 1–2 point difference between large backbones is mostly **run-to-run noise** (random initialisation of the head, data shuffling, non-deterministic GPU kernels). The defensible conclusion is "the five large backbones perform similarly; MobileNetV2 is clearly worse", not "model X is best". Proving a ranking would need several seeds per model and a comparison of the averages.
+- **MobileNetV2 was clearly worst (67.7% clean, 77.1% official), and it dropped the most on clean images (−9.4 points).** A weak model leans harder on memorised duplicates. One likely contributor: every model here gets pixels scaled to `[0, 1]` (the paper's preprocessing). But Keras' pretrained models each expect a specific input range: Xception, InceptionV3 and MobileNetV2 expect `[-1, 1]`; ResNet50 and VGG16 expect ImageNet-mean-subtracted BGR; DenseNet expects mean/std-normalised input. A mismatch shifts every activation away from what the pretrained weights were tuned for, and larger models absorb that during fine-tuning more easily than a tiny one. MobileNetV2 also faces tough conditions at 128×128 with batch size 20 and only 5 epochs. Testing this hypothesis means re-running with each model's own `preprocess_input`, which is a good next experiment.
 
 ---
 
@@ -175,7 +175,8 @@ A model that says "95% sure" should be right about 95% of the time. Modern deep 
 3. What problem do ResNet's skip connections solve? What makes Xception cheaper than a normal CNN?
 4. Why copy the grayscale channel three times?
 5. Why augment only the training set?
-6. Your model got 98% test accuracy. Why shouldn't anyone trust that number yet? (Leakage, single source, no patient split, no calibration.)
+6. Your model got 98% test accuracy. Why shouldn't anyone trust that number yet? (Leakage, single source, no patient split, one run per model.)
+7b. Xception was best in one run and fourth in the next, with the same settings. Why, and what would you do to compare models fairly?
 7. How did you find the duplicates? Why a perceptual hash rather than MD5 alone? How did you choose the threshold?
 8. What's the difference between precision and recall? Which matters more for tumor screening, and why?
 9. What does ECE measure? How would you fix an overconfident model, and what data would you fit the fix on?
