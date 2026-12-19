@@ -1,49 +1,52 @@
 {
   "per_class": {
     "glioma": {
-      "precision": 0.9603960396039604,
-      "recall": 0.97,
-      "f1-score": 0.9651741293532339,
+      "precision": 0.9308176100628931,
+      "recall": 0.9866666666666667,
+      "f1-score": 0.9579288025889967,
       "support": 300.0
     },
     "meningioma": {
-      "precision": 0.9831081081081081,
-      "recall": 0.9509803921568627,
-      "f1-score": 0.9667774086378738,
+      "precision": 0.9698996655518395,
+      "recall": 0.9477124183006536,
+      "f1-score": 0.9586776859504132,
       "support": 306.0
     },
     "notumor": {
-      "precision": 0.9828850855745721,
-      "recall": 0.9925925925925926,
-      "f1-score": 0.9877149877149877,
+      "precision": 0.9925558312655087,
+      "recall": 0.9876543209876543,
+      "f1-score": 0.9900990099009901,
       "support": 405.0
     },
     "pituitary": {
-      "precision": 0.966996699669967,
-      "recall": 0.9766666666666667,
-      "f1-score": 0.9718076285240465,
+      "precision": 0.993127147766323,
+      "recall": 0.9633333333333334,
+      "f1-score": 0.9780033840947546,
       "support": 300.0
     },
-    "accuracy": 0.9740655987795576,
+    "accuracy": 0.9725400457665904,
     "macro avg": {
-      "precision": 0.9733464832391518,
-      "recall": 0.9725599128540304,
-      "f1-score": 0.9728685385575355,
+      "precision": 0.9716000636616411,
+      "recall": 0.971341684822077,
+      "f1-score": 0.9711772206337888,
       "support": 1311.0
     },
     "weighted avg": {
-      "precision": 0.9741551201532882,
-      "recall": 0.9740655987795576,
-      "f1-score": 0.9740297364080422,
+      "precision": 0.9732706610756361,
+      "recall": 0.9725400457665904,
+      "f1-score": 0.9726354896383317,
       "support": 1311.0
     }
   },
   "summary": {
-    "training_accuracy": 0.98757004737854,
-    "testing_accuracy": 0.9740656018257141,
-    "macro_accuracy_avg": 0.9808178246021271,
-    "weighted_accuracy_avg": 0.9850491406264748,
-    "training_loss": 0.035737164318561554,
-    "testing_loss": 0.07064491510391235
+    "training_accuracy": 0.9910714030265808,
+    "testing_accuracy": 0.972540020942688,
+    "macro_accuracy_avg": 0.9818057119846344,
+    "weighted_accuracy_avg": 0.9876121061574389,
+    "training_loss": 0.032479528337717056,
+    "testing_loss": 0.08665954321622849,
+    "clean_testing_accuracy": 0.963985594237695,
+    "leaked_testing_accuracy": 0.9874476987447699,
+    "n_clean_test": 833
   }
 }

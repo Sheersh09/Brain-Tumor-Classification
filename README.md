@@ -7,7 +7,7 @@
 ![Colab](https://img.shields.io/badge/Trained_on-Colab_T4_%28free%29-F9AB00?logo=googlecolab&logoColor=white)
 ![License](https://img.shields.io/badge/license-MIT-green)
 
-Classify a brain MRI slice as **glioma, meningioma, pituitary tumor or no tumor**. I reproduced a 2025 *Cancers* paper by fine-tuning six ImageNet CNNs, reached **98.3%** test accuracy (InceptionV3), and then checked whether that number holds up. **36.5% of the benchmark's test images turned out to be copies of training images.** On those copies the models score 98–100%; on the 833 clean images, every model scores lower. The project also checks calibration, and uses **Grad-CAM** to show where each model looks. Everything runs on a free Colab GPU.
+Classify a brain MRI slice as **glioma, meningioma, pituitary tumor or no tumor**. I reproduced a 2025 *Cancers* paper by fine-tuning six ImageNet CNNs, reached **98.1%** test accuracy (DenseNet121), and then checked whether that number holds up. **36.5% of the benchmark's test images turned out to be copies of training images**: the models score 98–100% on those copies and lower on the 833 clean images. Re-running the same code also reshuffled the model ranking, and Grad-CAM shows the models often don't look at the tumor. The project also checks calibration, and uses **Grad-CAM** to show where each model looks. Everything runs on a free Colab GPU.
 
 <p align="center">
   <img src="docs/assets/hero.png" alt="Example MRI slices for the four classes" width="900">
@@ -18,9 +18,10 @@ Classify a brain MRI slice as **glioma, meningioma, pituitary tumor or no tumor*
 </p>
 
 **Highlights**
-- **Reproduced the paper**: all five large CNNs reach 95.8–98.3% test accuracy (paper's best: 95.3% test / 98.7% "weighted average" for Xception).
-- **Found train/test leakage in the benchmark**: **36.5%** of test images (478 / 1,311) are exact or near-exact copies of training images, including **90%** of the *no tumor* test set. On the deduplicated test set, every model drops: by 0.9–2.2 points for the strong models and **9.4 points** for MobileNetV2.
-- **Beyond accuracy**: ROC-AUC, calibration (ECE ≤ 0.024 for the strong models, but **73–84% average confidence on wrong answers**), and **Grad-CAM** heatmaps showing which regions drive each prediction.
+- **Reproduced the paper**: the five large CNNs reach 95.3–98.1% test accuracy (paper's best: 95.3% test / 98.7% "weighted average" for Xception).
+- **Found train/test leakage in the benchmark**: **36.5%** of test images (478 / 1,311) are exact or near-exact copies of training images, including **90%** of the *no tumor* test set. On the deduplicated test set every model drops, by 0.8–2.0 points for the strong models and **15.6 points** for MobileNetV2.
+- **Showed single-run rankings are noise**: three identical training runs gave three different "best" models. Accuracy moved by up to 2.3 points for the strong models.
+- **Checked whether the models are right for the right reasons**: Grad-CAM shows correct predictions that ignore the tumor, and every model gets 100% on *no tumor*, even one that misses 70% of gliomas. That points to a dataset shortcut.
 - **Documented reasoning**: every ambiguity in the paper and every design decision is written down ([assumptions](#paper-ambiguities-and-the-assumptions-taken), [docs/CONCEPTS.md](docs/CONCEPTS.md)).
 
 > ⚠️ Research and learning project. **Not a medical device** and not for clinical use.
@@ -52,27 +53,51 @@ Why each step is done this way: [docs/CONCEPTS.md](docs/CONCEPTS.md).
 
 ## Results
 
-Each model was trained once with the paper's setup (128×128 input, 5 epochs, Adam lr 1e-4, full fine-tuning) on a Colab T4, then scored on three subsets of the test set:
+Paper's setup: 128×128 input, 5 epochs, Adam lr 1e-4, full fine-tuning, trained on a free Colab T4. The numbers below come from the latest full run (all files in `results/` are from this run). Each model is scored on three subsets of the test set:
 
 | Model | Official test<br/>(1,311 images) | **Deduplicated test**<br/>(833 images) | Leaked images only<br/>(478 images) | ROC-AUC | ECE | Avg. confidence<br/>when wrong |
 |---|---|---|---|---|---|---|
-| **InceptionV3** | **0.983** | **0.974** | 1.000 | 0.999 | 0.008 | 0.73 |
-| ResNet50 | 0.973 | 0.964 | 0.990 | 0.999 | 0.011 | 0.73 |
-| VGG16 | 0.967 | 0.950 | 0.998 | 0.998 | 0.012 | 0.74 |
-| DenseNet121 | 0.958 | 0.945 | 0.981 | 0.998 | 0.024 | 0.81 |
-| Xception | 0.963 | 0.941 | 1.000 | 0.998 | 0.024 | 0.79 |
-| MobileNetV2 | 0.771 | 0.677 | 0.935 | 0.974 | 0.160 | 0.84 |
+| **DenseNet121** | **0.981** | **0.972** | 0.996 | 0.999 | 0.006 | 0.74 |
+| Xception | 0.979 | 0.970 | 0.996 | 0.999 | 0.012 | 0.76 |
+| VGG16 | 0.973 | 0.964 | 0.987 | 0.999 | 0.013 | 0.80 |
+| InceptionV3 | 0.961 | 0.941 | 0.996 | 0.998 | 0.016 | 0.78 |
+| ResNet50 | 0.953 | 0.935 | 0.983 | 0.997 | 0.029 | 0.79 |
+| MobileNetV2 | 0.685 | 0.529 | 0.956 | 0.962 | 0.217 | 0.82 |
 
 ![Official vs deduplicated test accuracy](results/plots/model_comparison_bar.png)
 
-**What the numbers say**
+Recall per class on the deduplicated test set:
 
-1. **Every model is worse on images it hasn't seen before.** The strong models lose 0.9–2.2 points on the deduplicated set. The real ranking is the orange bars, not the blue ones.
-2. **The leaked images are nearly free points.** Accuracy on the 478 duplicated test images is 98–100% for every large model. Even MobileNetV2, at 67.7% on clean images, scores 93.5% on the duplicates. That gap is memorisation, not generalisation.
-3. **Rankings between close models aren't stable.** In an earlier run with identical settings, Xception came first at 98.2%; here it's fourth at 96.3%. With one run per model and 5 epochs, differences of 1–2 points are within run-to-run noise. A fair ranking needs several seeds per model.
-4. **Calibrated on average, overconfident when wrong.** ECE is low (≤ 0.024) for the five large models, but their mistakes still come with 73–84% average confidence. So raw softmax confidence can't be used on its own to flag cases for human review.
+| Model | Glioma | Meningioma | No tumor | Pituitary |
+|---|---|---|---|---|
+| DenseNet121 | 0.977 | 0.944 | 1.000 | 0.983 |
+| Xception | 0.960 | 0.949 | 1.000 | 0.990 |
+| VGG16 | 0.987 | 0.924 | 1.000 | 0.963 |
+| InceptionV3 | 0.913 | 0.944 | 1.000 | 0.959 |
+| ResNet50 | 0.933 | 0.868 | 1.000 | 0.973 |
+| MobileNetV2 | 0.303 | 0.949 | 1.000 | 0.414 |
 
-Per-model reports, predictions and confusion matrices are in `results/tables/` and `results/plots/`. `results/tables/evaluation_summary.csv` holds the calibration and ROC-AUC numbers.
+### What the numbers say
+
+1. **Every model is worse on images it hasn't seen before.** The strong models lose 0.8–2.0 points on the deduplicated set, and MobileNetV2 loses 15.6. The orange bars are the honest ranking.
+2. **The leaked images are nearly free points.** On the 478 duplicated test images, every large model scores 98–100%. MobileNetV2 scores 95.6% on them but only 52.9% on clean images, so it was largely memorising.
+3. **"No tumor" is suspiciously easy.** Every model, including MobileNetV2, which misses 70% of gliomas, gets **100%** of the clean *no tumor* images right. (Only 41 of the 405 no-tumor test images are clean, so treat this with care.) Most of those images come from a different source and MRI sequence than the tumor images (see the hero image), so the models can likely tell them apart by *style* rather than pathology.
+4. **Calibrated on average, overconfident when wrong.** ECE is low (≤ 0.029) for the five large models, but their mistakes still come with 74–80% average confidence. So raw softmax confidence can't be used on its own to flag cases for human review.
+
+### Same code, three runs, three different winners
+
+![Run-to-run variation](results/plots/run_to_run_variation.png)
+
+| Model | Run 1 official | Run 2 official / clean | Run 3 official / clean |
+|---|---|---|---|
+| DenseNet121 | 0.973 | 0.958 / 0.945 | **0.981 / 0.972** |
+| Xception | **0.982** | 0.963 / 0.941 | 0.979 / 0.970 |
+| VGG16 | 0.974 | 0.967 / 0.950 | 0.973 / 0.964 |
+| InceptionV3 | 0.964 | **0.983 / 0.974** | 0.961 / 0.941 |
+| ResNet50 | 0.955 | 0.973 / 0.964 | 0.953 / 0.935 |
+| MobileNetV2 | 0.841 | 0.771 / 0.677 | 0.685 / 0.529 |
+
+The code and settings were identical in all three runs; only the random initialisation, data shuffling and GPU non-determinism changed. Yet each run crowned a different model: Xception, then InceptionV3, then DenseNet121. With 5 epochs and one run per model, **a 1–2 point gap between the large backbones isn't a real difference**. The defensible conclusion is "the five large backbones perform similarly (≈94–97% on clean images); MobileNetV2 is clearly worse and unstable". Proving a ranking would need several seeds per model and a comparison of the averages. Run 1 predates the deduplicated evaluation, so it has official scores only. (`results/tables/run_history.csv`)
 
 ---
 
@@ -96,10 +121,22 @@ The 7,023-image release of the Kaggle dataset is merged from three public source
 
 ---
 
-## Explainability and calibration
+## Grad-CAM: is the model looking at the tumor?
 
-- **Grad-CAM** ([`src/gradcam.py`](src/gradcam.py)) overlays a heatmap of the regions that pushed the model towards its prediction. It covers correctly classified examples from each class plus some mistakes, all taken from the deduplicated test set. Output: `results/plots/<model>_gradcam.png`.
-- **Calibration** ([`src/evaluate.py`](src/evaluate.py)) checks whether the model's confidence matches its real accuracy: Expected Calibration Error, reliability diagrams, and the average confidence of *wrong* answers. It also reports macro ROC-AUC and per-class recall on both test sets.
+![Grad-CAM for Xception](results/plots/xception_gradcam.png)
+
+Xception, deduplicated test set. The top four rows are correct predictions; the bottom row shows mistakes (red titles). Bright = regions that pushed the model towards its prediction.
+
+What it shows:
+- **Some predictions use the lesion.** On the glioma examples and the pituitary cases, the heat sits on or right next to the abnormal region.
+- **Others are right for unclear reasons.** On both correct meningioma examples, the heat is in the *centre of the brain* while the tumor sits at the edge. The answer was right, but the evidence wasn't the tumor.
+- **"No tumor" predictions produce almost no heat.** Nothing in particular pushes the model towards that class; it seems to be recognised from the image as a whole. That fits the source-shortcut explanation above.
+- **One "no tumor" test image contains a visible ring-shaped lesion** (row 3, second image), and the model says *no tumor* with 100% confidence. Either the dataset label is wrong, or the model ignores lesions on images that *look* like the no-tumor source. Both are worth knowing.
+- **The mistakes often focus outside the brain**, e.g. the top of the skull in the first error.
+
+**Caveat:** at 128×128 input, Xception's last feature map is only 4×4. Each heatmap is a 4×4 grid smoothed up to full size, so it shows a rough *region*, not an outline. Use it to sanity-check the model, not to locate tumors.
+
+Calibration plots (`*_reliability.png`) and clean-set confusion matrices (`*_confusion_matrix_clean.png`) for every model are in `results/plots/`.
 
 ---
 
@@ -185,14 +222,15 @@ Because 1–3 are judgment calls, the aim is to reproduce the paper's *pattern* 
 
 - **Leakage:** official test scores are inflated (see above). Even the deduplicated set can't exclude same-patient slices without patient IDs.
 - **Single-source evaluation:** no external test set from a different hospital or scanner, so robustness to new scanners is unknown.
-- **Shortcut risk:** most *no tumor* images come from a different source than the tumor images, and you can see it: they're mostly bright FLAIR/T2-style scans, while the tumor classes are mostly dark contrast-enhanced T1 (compare the hero image). A model can partly learn "which source" instead of "which pathology". Grad-CAM helps check this, but can't rule it out.
+- **Shortcut learning (observed, not just a risk):** every model scores 100% on clean *no tumor* images regardless of overall quality, and Grad-CAM finds no tumor-specific evidence for that class. Most *no tumor* images come from a different source than the tumor images, and you can see it: they're mostly bright FLAIR/T2-style scans, while the tumor classes are mostly dark contrast-enhanced T1 (compare the hero image). So the model can partly learn "which source" instead of "which pathology".
 - **Preprocessing:** all backbones get `[0, 1]` inputs (the paper's choice) instead of each model's expected input range. This likely hurts MobileNetV2 most ([CONCEPTS §4](docs/CONCEPTS.md#4-the-six-backbones-and-what-makes-each-one-different)).
+- **One run per model per configuration:** run-to-run variation (up to 2.3 points) is larger than most gaps between models.
 - **No validation set,** following the paper. So no early stopping, and calibration can't be fixed without touching the test set.
 - **Classification only:** it doesn't locate or measure the tumor.
 
 ## Next steps
 
-Patient-level splits on a dataset with patient IDs (Figshare / Cheng et al.). Segmentation of tumor location and size. Temperature-scaling calibration on a validation set. Per-backbone `preprocess_input`. An external test set.
+Several seeds per model, reporting mean ± std. Patient-level splits on a dataset with patient IDs (Figshare / Cheng et al.). Segmentation of tumor location and size. Temperature-scaling calibration on a validation set. Per-backbone `preprocess_input`. An external test set.
 
 ---
 

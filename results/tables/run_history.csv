@@ -1,0 +1,7 @@
+model,run1_official,run2_official,run2_clean,run3_official,run3_clean
+densenet121,0.973,0.958,0.945,0.981,0.972
+xception,0.982,0.963,0.941,0.979,0.970
+vgg16,0.974,0.967,0.950,0.973,0.964
+inceptionv3,0.964,0.983,0.974,0.961,0.941
+resnet50,0.955,0.973,0.964,0.953,0.935
+mobilenetv2,0.841,0.771,0.677,0.685,0.529
