@@ -1,0 +1,7 @@
+training_set,seed,official,leaked_images,leaked_meningioma,leaked_men_called_glioma,leaked_men_called_notumor,leaked_men_called_pituitary,leaked_notumor,clean_images
+with copies,0,0.9725,0.9979,0.9908,0.0092,0.0000,0.0000,1.0000,0.9580
+copies removed,0,0.9214,0.8870,0.6606,0.0550,0.2752,0.0092,0.9533,0.9412
+with copies,1,0.9611,0.9937,0.9725,0.0000,0.0183,0.0092,1.0000,0.9424
+copies removed,1,0.9329,0.8703,0.5596,0.0734,0.3119,0.0550,0.9615,0.9688
+with copies,2,0.9695,1.0000,1.0000,0.0000,0.0000,0.0000,1.0000,0.9520
+copies removed,2,0.9306,0.8787,0.6972,0.0917,0.2018,0.0092,0.9313,0.9604

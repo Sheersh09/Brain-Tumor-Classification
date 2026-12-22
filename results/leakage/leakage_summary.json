@@ -8,6 +8,13 @@
   "leaked_pct": 36.5,
   "label_conflicts": 0,
   "clean_test_images": 833,
+  "leaky_train_images": 812,
+  "leaky_train_per_class": {
+    "glioma": 0,
+    "meningioma": 110,
+    "notumor": 695,
+    "pituitary": 7
+  },
   "per_class": {
     "glioma": {
       "test_images": 300,

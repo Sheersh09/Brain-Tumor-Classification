@@ -1,0 +1,16 @@
+model_a,model_b,p_raw,p_holm,significant_0.05
+densenet121,xception,0.8679,0.8679,False
+densenet121,vgg16,0.1263,0.5052,False
+densenet121,inceptionv3,0.0006856,0.005485,True
+densenet121,resnet50,4.475e-06,4.475e-05,True
+densenet121,mobilenetv2,9.365e-103,1.311e-101,True
+xception,vgg16,0.243,0.7249,False
+xception,inceptionv3,0.002233,0.01563,True
+xception,resnet50,2.169e-05,0.0001952,True
+xception,mobilenetv2,3.577e-104,5.366e-103,True
+vgg16,inceptionv3,0.09592,0.4796,False
+vgg16,resnet50,0.003836,0.02302,True
+vgg16,mobilenetv2,2.137e-91,2.564e-90,True
+inceptionv3,resnet50,0.2416,0.7249,False
+inceptionv3,mobilenetv2,9.546e-92,1.241e-90,True
+resnet50,mobilenetv2,4.899e-78,5.389e-77,True
