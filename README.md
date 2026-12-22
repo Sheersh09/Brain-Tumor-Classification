@@ -1,7 +1,7 @@
 <h1 align="center">Brain Tumor MRI Classification</h1>
 
 <p align="center">
-  <b>Six CNNs reach 98% on a popular benchmark. This project asks whether that number means anything.</b>
+  <b>A CNN can reach 98% on this popular benchmark. This project asks whether that number means anything.</b>
 </p>
 
 <p align="center">
