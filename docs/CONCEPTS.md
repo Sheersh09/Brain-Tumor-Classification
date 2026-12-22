@@ -407,7 +407,7 @@ Try answering aloud before opening each one.
 
 <details><summary><b>1. You got 98%. Is the model good?</b></summary>
 
-It's good *on this benchmark*, and I don't trust the benchmark. 36% of the test images have a copy in training. More seriously, checking whether the file is 512×512 separates tumor from no tumor with 93% balanced accuracy, so the model can score well by recognising the image source. I'd want a patient-level split and an external test set before claiming anything about real scans.
+It's good *on this benchmark*, and I don't trust the benchmark. 36% of the test images have a copy in training, and without those copies my best model gets 94.7%, not 98.1%. More seriously, checking whether the file is 512×512 separates tumor from no tumor with 93% balanced accuracy, so the model can score well by recognising the image source. I'd want a patient-level split and an external test set before claiming anything about real scans.
 </details>
 
 <details><summary><b>2. What was the hardest bug?</b></summary>
