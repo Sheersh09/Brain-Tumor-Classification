@@ -19,7 +19,7 @@ This is the study guide for the project. After reading it you should be able to 
 
 ## Part 0 — The project in 60 seconds
 
-> I reproduced a 2025 paper that fine-tunes six ImageNet CNNs to classify brain MRI slices into glioma, meningioma, pituitary tumor or no tumor. Five of my six models matched or beat the paper, with a best of 98.1%. Then I asked whether that number can be trusted. I found that 36% of the test images have a copy in the training set, and that you can separate tumor from no-tumor images with 93% balanced accuracy just by checking the **file's size**, without looking at the brain at all. The sixth model, MobileNetV2, failed badly, and I traced that to stale BatchNorm statistics: fixing them took the same weights from 76% to 97%. Retraining without the leaked copies cost that model about 3.9 points. My conclusion is that the benchmark is easy for the wrong reasons, and a high score on it says little about clinical use.
+> I reproduced a 2025 paper that fine-tunes six ImageNet CNNs to classify brain MRI slices into glioma, meningioma, pituitary tumor or no tumor. Five of my six models matched or beat the paper, with a best of 98.1%. Then I asked whether that number can be trusted. I found that 36% of the test images have a copy in the training set, and that you can separate tumor from no-tumor images with 93% balanced accuracy just by checking the **file's size**, without looking at the brain at all. The sixth model, MobileNetV2, failed badly, and I traced that to stale BatchNorm statistics: fixing them took the same weights from 76% to 97%. When I retrained without the leaked copies, all five large models lost accuracy on the official test set, 4 points on average, but not on images that never had a copy. My conclusion is that the benchmark is easy for the wrong reasons, and a high score on it says little about clinical use.
 
 That is the honest pitch: the skill on show is **testing a result**, not getting a high number.
 
@@ -184,10 +184,10 @@ The name means "extreme Inception": one branch per channel. It also uses residua
 |---|---|---|
 | [1](#problem-1--mobilenetv2-looked-weak-but-was-mis-evaluated) | MobileNetV2 scored 68% where the paper got 94.5% | ✅ Diagnosed and fixed |
 | [2](#problem-2--the-test-set-leaks-from-the-training-set) | 36% of test images have a copy in training | ✅ Found, measured, and a fix added |
-| [3](#problem-3--it-took-three-attempts-to-measure-what-the-leakage-does) | Our first two estimates of the leakage's effect were wrong | ✅ Settled by experiment for one model |
+| [3](#problem-3--it-took-three-attempts-to-measure-what-the-leakage-does) | Our first two estimates of the leakage's effect were wrong | ✅ Settled by experiment |
 | [4](#problem-4--the-dataset-can-be-solved-without-looking-at-the-brain) | Tumor vs no tumor is readable from the file size | ⚠️ Proven, not fixable with this dataset |
 | [5](#problem-5--the-best-model-changed-every-run) | The best model changed on every run | ⚠️ Measured, needs more seeds |
-| [6](#problem-6--grad-cam-had-a-bug-that-looked-like-a-finding) | Blank heatmaps came from our own code | ✅ Fixed in code, figure needs a re-run |
+| [6](#problem-6--grad-cam-had-a-bug-that-looked-like-a-finding) | Blank heatmaps came from our own code | ✅ Fixed, figure redrawn |
 | [7](#problem-7--smaller-problems) | Preprocessing, repository size, lost Colab files | ✅ Fixed |
 
 ### Problem 1 — MobileNetV2 looked weak but was mis-evaluated
@@ -277,6 +277,21 @@ Now the leakage looks harmless: half a point at most. *Also wrong*, because of a
 
 **Caveat.** 109 of the 140 training meningiomas from outside the 512×512 source are leaked copies. Removing them also leaves the model with few examples of that source. So the drop mixes "no copy to remember" with "source barely seen". Either way, the official score hides the weakness.
 
+**Does it hold for the other models?** Yes. All six were retrained once without the copies (this time together with the input-scaling and BatchNorm fixes):
+
+| Model | Official, with copies | Official, copies removed | Change | Change on images that never had a copy |
+|---|---|---|---|---|
+| DenseNet121 | 98.1% | 94.7% | **−3.4** | +0.2 |
+| Xception | 97.9% | 92.6% | **−5.3** | −1.2 |
+| VGG16 | 97.3% | 90.5% | **−6.8** | −2.9 |
+| InceptionV3 | 96.1% | 93.2% | **−2.9** | +2.5 |
+| ResNet50 | 95.3% | 93.7% | **−1.6** | +1.4 |
+| **Average** | **97.0%** | **92.9%** | **−4.0** | **0.0** |
+
+![Accuracy in the paper's setup and with the copies removed](../results/plots/improved_setup.png)
+
+MobileNetV2 is left out of the average because the BatchNorm fix raised it from 68.5% to 92.9%, which hides the effect of the copies. These runs change several things at once, one run each, so they *support* the controlled MobileNetV2 test above rather than replace it.
+
 **Lesson:** adjusting for the confounders you *know about* doesn't remove the ones you don't. If you can change one thing and re-run, do that.
 
 ### Problem 4 — The dataset can be solved without looking at the brain
@@ -321,6 +336,8 @@ Our heatmaps for *no tumor* were completely blank, and we first read that as evi
 **The cause was our code.** We took the gradient of the softmax **probability**. When the model is 100% sure, softmax is flat, its gradient is zero, and the heatmap vanishes. Between 6% and 90% of the *no tumor* predictions, depending on the model, had a probability of *exactly* 1.0 in 32-bit precision.
 
 **Fix.** Use the **logit** (the score before softmax), as the original Grad-CAM paper does. [`tests/test_model.py`](../tests/test_model.py) now has a test with a fully confident model that fails if the bug returns.
+
+**After the fix.** The redrawn maps are no longer blank, which confirms the diagnosis. They also show that the heat is often in the middle of the image whatever the class, frequently missing the tumor. With only 4×4 cells, that says little about what the model really uses.
 
 **Lesson:** when a tool gives a surprising picture, suspect the tool first. Shortcut learning is still well supported, by Problem 4 and not by those blank maps.
 
@@ -376,7 +393,7 @@ Being able to list these is as valuable as the results.
 | **Few runs per model** | The ranking is not established | At least 5 seeds each, mean ± std |
 | **Label noise** | One *no tumor* image shows what looks like a ring-shaped lesion | Review by a radiologist |
 | **Low resolution, 2D only** | 128×128 loses small tumors; radiologists use whole 3D volumes in several sequences | 224+ input, or 3D models on BraTS |
-| **Fixes not run on all six models** | The BatchNorm and leakage experiments cover MobileNetV2 only | Run [`improved_colab.ipynb`](../notebooks/improved_colab.ipynb) |
+| **One run per model with the copies removed** | The direction is clear, the exact numbers aren't | Several seeds each |
 
 **Would I deploy this? No.** It has only seen data whose source gives away the answer, it has no external validation, and it is confident when wrong. It would need all of the above, plus clinical and regulatory review.
 
@@ -405,7 +422,7 @@ MD5 finds exact file copies, 103 of them. Re-saving a JPEG changes every byte, s
 
 <details><summary><b>4. How much did the leakage inflate the accuracy?</b></summary>
 
-About 3.9 points for MobileNetV2, the model I tested this on. I got there on the third attempt. Comparing leaked with clean images overstated it, because most leaked images are from the easiest class. Correcting for class mix then understated it, because the leaked tumors come from a harder image source. So I retrained without the copies, over 3 seeds: accuracy on the leaked meningiomas fell from 98.8% to 63.9%, while accuracy on clean images stayed the same. I haven't repeated it for the five large models.
+About 4 points. I got there on the third attempt. Comparing leaked with clean images overstated it, because most leaked images are from the easiest class. Correcting for class mix then understated it, because the leaked tumors come from a harder image source. So I retrained without the copies, over 3 seeds: accuracy on the leaked meningiomas fell from 98.8% to 63.9%, while accuracy on clean images stayed the same. That controlled test was on MobileNetV2 and cost 3.9 points. The five large models then lost 4.0 points on average when I retrained them without the copies.
 </details>
 
 <details><summary><b>5. Which model is best?</b></summary>
@@ -479,7 +496,7 @@ Segmentation is the most useful clinically: it gives location, shape and size, w
 
 ### Numbers worth remembering
 
-7,023 images (5,712 train, 1,311 test) · 478 leaked test images (36.5%) · 98.1% best accuracy · 3.9 points of inflation from the leak (MobileNetV2) · 93% balanced accuracy from file size alone · 3 runs, 3 winners · MobileNetV2: 76% → 97% by refreshing BatchNorm
+7,023 images (5,712 train, 1,311 test) · 478 leaked test images (36.5%) · best accuracy 98.1% with the leaked copies, 94.7% without · about 4 points of inflation from the leak · 93% balanced accuracy from file size alone · 3 runs, 3 winners · MobileNetV2: 76% → 97% by refreshing BatchNorm
 
 ---
 

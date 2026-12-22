@@ -118,7 +118,35 @@ def leakage_effect():
     print("Saved", out)
 
 
+def improved_setup():
+    cols = ["model", "testing_accuracy", "clean_testing_accuracy"]
+    read = lambda f: pd.read_csv(os.path.join(RESULTS_TABLES_DIR, f))[cols].set_index("model") * 100
+    old, new = read("model_comparison.csv"), read("model_comparison_improved.csv")
+    order = [m for m in old.sort_values("testing_accuracy").index if m != "mobilenetv2"]
+    fig, axes = plt.subplots(1, 2, figsize=(10.5, 3.7), sharey=True, gridspec_kw={"wspace": 0.08})
+    for ax, col, title in zip(axes, cols[1:], ["Official test set (1,311 images)", "Images that never had a copy (833)"]):
+        for i, m in enumerate(order):
+            a, b = old.loc[m, col], new.loc[m, col]
+            ax.plot([a, b], [i, i], color=GRID, lw=4, zorder=1, solid_capstyle="round")
+            ax.scatter(a, i, s=75, color=GRAY, edgecolor="white", linewidth=1.5, zorder=2, label="Paper's setup" if i == 0 else None)
+            ax.scatter(b, i, s=75, color=BLUE, edgecolor="white", linewidth=1.5, zorder=3, label="Copies removed + fixes" if i == 0 else None)
+            ax.text(max(a, b) + 0.5, i, f"{b - a:+.1f}", va="center", fontsize=9, color=MUTED)
+        ax.set_xlim(89, 101)
+        ax.set_xlabel("Accuracy (%)")
+        ax.set_title(title, loc="left", weight="bold", fontsize=11, pad=8)
+        ax.grid(axis="x", color=GRID, lw=0.8)
+        _clean(ax)
+    axes[0].set_yticks(range(len(order)), order, color=INK)
+    fig.legend(*axes[0].get_legend_handles_labels(), frameon=False, ncol=2, loc="upper left",
+               bbox_to_anchor=(0.11, 1.07), fontsize=9)
+    out = os.path.join(RESULTS_PLOTS_DIR, "improved_setup.png")
+    fig.savefig(out, dpi=150, bbox_inches="tight", facecolor="white")
+    plt.close(fig)
+    print("Saved", out)
+
+
 if __name__ == "__main__":
     findings()
+    improved_setup()
     leakage_effect()
     run_variation()

@@ -36,7 +36,7 @@ I reproduced a [2025 *Cancers* paper](https://doi.org/10.3390/cancers17010121) t
 | 🎭 | **You don't need to see the brain.** Checking whether the file is 512×512 separates tumor from no tumor with **93%** balanced accuracy. | [`shortcut_test.py`](src/shortcut_test.py) |
 | 🐛 | **The "worst" model was fine.** MobileNetV2 scored 68–84% against the paper's 94.5%. The cause was stale BatchNorm averages: refreshing them takes the same weights from **76% to 97%**, with no retraining. | [`diagnose_mobilenet.py`](src/diagnose_mobilenet.py) |
 | 🎲 | **There is no "best" model.** Three runs with the same settings gave three different winners. | [Results](#three-runs-three-winners) |
-| ⚖️ | **The leak inflates the score.** Retraining MobileNetV2 without the copies cuts its official accuracy by **3.9 points**, and 26% of the meningiomas that lost their copy are then called *no tumor*. | [`leakage_ablation.py`](src/leakage_ablation.py) |
+| ⚖️ | **The leak inflates every model.** Trained without the copied images, the five large CNNs lose **1.6–6.8 points** on the official test set. On images that never had a copy, their average doesn't change. | [Results](#the-leak-and-what-it-does) |
 
 ![Two charts: blind baselines that never see anatomy, and MobileNetV2 before and after refreshing BatchNorm](docs/assets/findings.png)
 
@@ -44,24 +44,23 @@ I reproduced a [2025 *Cancers* paper](https://doi.org/10.3390/cancers17010121) t
 
 ## Results
 
-Paper's setup: 128×128 input, 5 epochs, Adam at 1e-4, full fine-tuning, trained on a free Colab T4.
+Paper's setup: 128×128 input, 5 epochs, Adam at 1e-4, full fine-tuning, trained on a free Colab T4. The last two columns show the same models trained **without** the leaked copies: the more honest number.
 
-| Model | Paper, test | **Ours, test** | 95% CI | Clean images¹ | Macro ROC-AUC | ECE² |
-|---|---|---|---|---|---|---|
-| DenseNet121 | 92.9% | **98.1%** | 97.3–98.8 | 97.8% | 0.999 | 0.006 |
-| Xception | 95.3% | **97.9%** | 97.1–98.6 | 97.7% | 0.999 | 0.012 |
-| VGG16 | 95.0% | **97.3%** | 96.3–98.1 | 97.1% | 0.999 | 0.013 |
-| InceptionV3 | 94.5% | **96.1%** | 95.0–97.1 | 95.8% | 0.998 | 0.016 |
-| ResNet50 | 90.6% | **95.3%** | 94.1–96.4 | 94.8% | 0.997 | 0.029 |
-| MobileNetV2, as trained | 94.5% | **68.5%** | 66.0–71.0 | 69.5% | 0.962 | 0.217 |
-| MobileNetV2, BatchNorm refreshed³ | 94.5% | **96.8%** ± 0.6 | – | – | – | – | |
+| Model | Paper, test | **Ours, paper's setup** | 95% CI | **Ours, copies removed**¹ | 95% CI |
+|---|---|---|---|---|---|
+| DenseNet121 | 92.9% | **98.1%** | 97.3–98.8 | **94.7%** | 93.4–95.9 |
+| Xception | 95.3% | **97.9%** | 97.1–98.6 | **92.6%** | 91.2–94.0 |
+| VGG16 | 95.0% | **97.3%** | 96.3–98.1 | **90.5%** | 88.9–92.0 |
+| InceptionV3 | 94.5% | **96.1%** | 95.0–97.1 | **93.2%** | 91.8–94.5 |
+| ResNet50 | 90.6% | **95.3%** | 94.1–96.4 | **93.7%** | 92.4–94.9 |
+| MobileNetV2 | 94.5% | **68.5%**² | 66.0–71.0 | **92.9%** | 91.5–94.2 |
 
-<sub>¹ Test images without a training copy, weighted to the official class mix. This understates the leak's effect, <a href="docs/CONCEPTS.md#problem-3--it-took-three-attempts-to-measure-what-the-leakage-does">explained here</a>. ² Expected calibration error, lower is better. ³ Mean of 3 separate runs on CPU.</sub>
+<sub>All columns use the official 1,311-image test set. ¹ Trained without the 812 images that have a copy in the test set, with each model's own input scaling and refreshed BatchNorm averages. One run per model. ² Stale BatchNorm averages. Refreshing them alone gives 96.8% ± 0.6 (3 runs, copies still in training).</sub>
 
 The paper highlights 98.73% for Xception, but that figure averages training and test accuracy. The table uses its test accuracy.
 
 <details>
-<summary><b>Recall per class, on test images without a training copy</b></summary>
+<summary><b>Recall per class (paper's setup), on test images without a training copy</b></summary>
 
 | Model | Glioma | Meningioma | No tumor (41 images) | Pituitary |
 |---|---|---|---|---|
@@ -85,7 +84,11 @@ The paper highlights 98.73% for Xception, but that figure averages training and 
 
 ![Test images above their matching training images](results/leakage/leakage_examples.png)
 
-To measure the effect, I trained MobileNetV2 with and without the 812 training images that have a copy in the test set (3 seeds each, dots are single runs):
+I retrained all six models without the 812 training images that have a copy in the test set. The five large ones:
+
+![Accuracy in the paper's setup and with the copies removed](results/plots/improved_setup.png)
+
+Every model drops on the official test set, by 4.0 points on average. On images that never had a copy, some go up and some down, and the average change is zero. These runs also include the input and BatchNorm fixes, so for a controlled test I changed *only* the copies on MobileNetV2, with and without the 812 training images that have a copy in the test set (3 seeds each, dots are single runs):
 
 ![Accuracy with and without the leaked copies in training](results/plots/leakage_effect.png)
 
@@ -100,13 +103,13 @@ The seed was fixed, but GPU rounding and parallel augmentation still make each r
 ### Where the model looks
 
 <details>
-<summary><b>Grad-CAM heatmaps for Xception</b> (with a known flaw, explained inside)</summary>
+<summary><b>Grad-CAM heatmaps for Xception</b> (open)</summary>
 
 ![Grad-CAM heatmaps for Xception](results/plots/xception_gradcam.png)
 
-Some heatmaps sit on or beside the lesion. On both correct meningiomas, the heat is in the middle of the brain while the tumor is at the edge. One image labelled *no tumor* shows what looks like a ring-shaped lesion, so its label may be wrong.
+Some heatmaps overlap the lesion, but many miss it, even when the answer is right. One image labelled *no tumor* shows what looks like a ring-shaped lesion, so its label may be wrong. The model calls it *no tumor* with 100% confidence and its heat is elsewhere.
 
-**Known flaw:** this figure was made before a bug fix. The blank *no tumor* maps are at least partly caused by using softmax gradients, which vanish when the model is certain. The code now uses logits. Running [`improved_colab.ipynb`](notebooks/improved_colab.ipynb) redraws the figure. The maps are also coarse, just 4×4 cells enlarged.
+The heat is often in the middle of the image whatever the class, so these maps are weak evidence that the model looks at tumors. They are also coarse, just 4×4 cells enlarged. DenseNet121 trained without the copies shows [the same pattern](results/plots/densenet121_improved_gradcam.png).
 
 </details>
 
@@ -132,7 +135,7 @@ flowchart LR
 | Notebook | What it does | |
 |---|---|---|
 | `train_colab.ipynb` | Reproduces the paper's setup and all checks | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/Sheersh09/Brain-Tumor-Classification/blob/main/notebooks/train_colab.ipynb) |
-| `improved_colab.ipynb` | Trains with the fixes and redraws Grad-CAM | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/Sheersh09/Brain-Tumor-Classification/blob/main/notebooks/improved_colab.ipynb) |
+| `improved_colab.ipynb` | Trains without the leaked copies, with the fixes | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/Sheersh09/Brain-Tumor-Classification/blob/main/notebooks/improved_colab.ipynb) |
 
 **Locally:**
 
@@ -205,7 +208,7 @@ Run the tests with `pip install -r requirements-dev.txt && pytest`.
 - **No patient IDs**, so slices from one patient may be in both training and test sets.
 - **No external test set**, so performance at another hospital is unknown.
 - **No validation set**, following the paper, so no early stopping or calibration fix.
-- **The BatchNorm and leakage experiments cover MobileNetV2 only.** The other five models haven't been retrained with the fixes yet.
+- **One run per model with the copies removed.** The direction is the same for all five large models, but single numbers can shift by a point or two.
 - **Classification only.** It doesn't locate or measure tumors.
 
 **Next:** tumor segmentation with a U-Net on the Figshare dataset (Cheng et al.), which has patient IDs and tumor masks.
