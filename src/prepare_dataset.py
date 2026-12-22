@@ -57,7 +57,7 @@ if __name__ == "__main__":
     os.makedirs(PROCESSED_DIR, exist_ok=True)
 
     print("Processing training split...")
-    x_train, y_train, _ = build_split(TRAIN_DIR)
+    x_train, y_train, train_files = build_split(TRAIN_DIR)
     print("Processing testing split...")
     x_test, y_test, test_files = build_split(TEST_DIR)
 
@@ -66,6 +66,7 @@ if __name__ == "__main__":
     np.save(os.path.join(PROCESSED_DIR, "x_test.npy"), x_test)
     np.save(os.path.join(PROCESSED_DIR, "y_test.npy"), y_test)
     np.save(os.path.join(PROCESSED_DIR, "test_files.npy"), test_files)
+    np.save(os.path.join(PROCESSED_DIR, "train_files.npy"), train_files)
 
     print(f"\nSaved to {PROCESSED_DIR}")
     print(f"Train shape: {x_train.shape}  Test shape: {x_test.shape}")

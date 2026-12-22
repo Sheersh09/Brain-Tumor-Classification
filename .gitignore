@@ -21,8 +21,7 @@ Thumbs.db
 kaggle.json
 
 # Datasets: downloaded by src/download_data.py, never committed
-data/raw/
-data/processed/
+data
 
 # Generated trained models
 saved_models/

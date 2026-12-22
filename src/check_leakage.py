@@ -29,6 +29,9 @@ OUTPUTS (results/leakage/)
 - leakage_pairs.csv      every flagged test image and its closest train image
 - clean_test_files.txt   test images with NO exact/near duplicate in train;
                          evaluate.py uses this for the "deduplicated" score
+- leaky_train_files.txt  every TRAINING image that has a copy in the test set;
+                         `train.py --drop-leaked-train` removes them, which
+                         makes the full official test set honest to use
 - leakage_examples.png   side-by-side examples for the README
 
 Usage (from src/):
@@ -117,8 +120,11 @@ def main(max_distance):
 
     rel = lambda p: os.path.relpath(p, PROJECT_ROOT).replace(os.sep, "/")
     pairs, clean = [], []
+    leaky_train = set()
     for j, (path, label) in enumerate(test):
         dist = (train_hash != test_hash[j]).sum(axis=1)
+        same_bytes = np.array([m == test_md5[j] for m in train_md5])
+        leaky_train.update(np.flatnonzero((dist <= max_distance) | same_bytes).tolist())
         if test_md5[j] in md5_to_train:
             i, kind = md5_to_train[test_md5[j]], "exact"
         else:
@@ -141,6 +147,9 @@ def main(max_distance):
     with open(os.path.join(OUT_DIR, "clean_test_files.txt"), "w") as f:
         f.write("\n".join(clean) + "\n")
 
+    with open(os.path.join(OUT_DIR, "leaky_train_files.txt"), "w") as f:
+        f.write("\n".join(rel(train[i][0]) for i in sorted(leaky_train)) + "\n")
+
     per_class = {c: {"test_images": 0, "leaked": 0} for c in CLASS_NAMES}
     for _, label in test:
         per_class[label]["test_images"] += 1
@@ -159,6 +168,8 @@ def main(max_distance):
         "leaked_pct": round(100 * len(pairs) / len(test), 1),
         "label_conflicts": sum(p["label_conflict"] == "yes" for p in pairs),
         "clean_test_images": len(clean),
+        "leaky_train_images": len(leaky_train),
+        "leaky_train_per_class": {c: sum(train[i][1] == c for i in leaky_train) for c in CLASS_NAMES},
         "per_class": per_class,
     }
     with open(os.path.join(OUT_DIR, "leakage_summary.json"), "w") as f:

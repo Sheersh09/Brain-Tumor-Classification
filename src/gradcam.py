@@ -5,8 +5,10 @@ HOW IT WORKS (short version, details in docs/CONCEPTS.md)
 1. Run the image through the network and keep the activations of the LAST
    convolutional layer: a stack of feature maps (e.g. 4x4x2048 for Xception
    at 128px), each one a coarse "detector" laid over the image.
-2. Take the gradient of the predicted class score with respect to those maps:
-   it says how much nudging each map up would raise that class score.
+2. Take the gradient of the predicted class LOGIT (the score before softmax)
+   with respect to those maps: how much would nudging each map raise it?
+   Using the softmax probability instead is a classic bug: when the model is
+   ~100% sure, the softmax is flat, its gradient is ~0 and the map goes blank.
 3. Average each map's gradient over space -> one importance weight per map.
 4. Heatmap = ReLU(weighted sum of maps), upsampled to the image size.
    Bright = regions that pushed the model TOWARDS its prediction.
@@ -58,11 +60,15 @@ class GradCAM:
         self.feature_model = tf.keras.Model(self.backbone.inputs,
                                             [conv_layer.output, self.backbone.output])
         idx = model.layers.index(self.backbone)
-        self.head = model.layers[idx + 1:]  # Flatten -> Dropout -> Dense -> Dropout -> Dense
+        self.pre = [l for l in model.layers[:idx] if not isinstance(l, tf.keras.layers.InputLayer)]
+        self.head = model.layers[idx + 1:-1]  # Flatten -> Dropout -> Dense -> Dropout
+        self.classifier = model.layers[-1]    # Dense(4, softmax); applied by hand to get logits
 
     def __call__(self, image01, class_idx=None):
         """image01: (H, W, 3) float in [0, 1]. Returns (heatmap in [0,1], probs)."""
         x = tf.convert_to_tensor(image01[None], dtype=tf.float32)
+        for layer in self.pre:  # e.g. native input scaling
+            x = layer(x)
         with tf.GradientTape() as tape:
             conv_maps, h = self.feature_model(x, training=False)
             tape.watch(conv_maps)
@@ -72,11 +78,13 @@ class GradCAM:
                 h = conv_maps
             for layer in self.head:
                 h = layer(h, training=False)
-            probs = h
+            logits = tf.matmul(h, self.classifier.kernel) + self.classifier.bias
             if class_idx is None:
-                class_idx = int(tf.argmax(probs[0]))
-            score = probs[:, class_idx]
+                class_idx = int(tf.argmax(logits[0]))
+            score = logits[:, class_idx]
+        probs = tf.nn.softmax(logits)
         grads = tape.gradient(score, conv_maps)[0]          # (h, w, c)
+        self.last_gradient_scale = float(tf.reduce_max(tf.abs(grads)))
         weights = tf.reduce_mean(grads, axis=(0, 1))        # (c,)
         cam = tf.nn.relu(tf.reduce_sum(conv_maps[0] * weights, axis=-1)).numpy()
         cam = cv2.resize(cam, (image01.shape[1], image01.shape[0]), interpolation=cv2.INTER_CUBIC)
@@ -157,5 +165,6 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--backbone", default="xception", choices=BACKBONES)
     parser.add_argument("--images", nargs="*", help="optional image paths; default picks test examples")
+    parser.add_argument("--tag", default="", help="use a tagged run, e.g. 'improved'")
     args = parser.parse_args()
-    main(args.backbone, args.images)
+    main(f"{args.backbone}_{args.tag}" if args.tag else args.backbone, args.images)

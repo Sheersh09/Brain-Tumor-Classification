@@ -80,14 +80,14 @@ def evaluate_one(name):
     return row
 
 
-def main(backbones):
+def main(backbones, out_name="evaluation.csv"):
     os.makedirs(RESULTS_PLOTS_DIR, exist_ok=True)
     rows = [r for r in (evaluate_one(b) for b in backbones) if r]
     if not rows:
         print("No *_test_predictions.npz found. Train a model first (train.py).")
         return
     df = pd.DataFrame(rows).sort_values("clean_test_acc", ascending=False)
-    out = os.path.join(RESULTS_TABLES_DIR, "evaluation.csv")
+    out = os.path.join(RESULTS_TABLES_DIR, out_name)
     df.to_csv(out, index=False)
     cols = ["model", "test_acc", "clean_test_acc", "macro_roc_auc", "ece", "mean_confidence_when_wrong"]
     print(df[cols].to_string(index=False, float_format=lambda v: f"{v:.4f}"))
@@ -97,5 +97,8 @@ def main(backbones):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--backbone", choices=BACKBONES, help="evaluate a single model")
+    parser.add_argument("--tag", default="", help="evaluate a tagged run, e.g. 'improved'")
     args = parser.parse_args()
-    main([args.backbone] if args.backbone else BACKBONES)
+    names = [args.backbone] if args.backbone else BACKBONES
+    main([f"{n}_{args.tag}" for n in names] if args.tag else names,
+         f"evaluation_{args.tag}.csv" if args.tag else "evaluation.csv")

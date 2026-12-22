@@ -16,7 +16,7 @@ the paper's wording literally. Flagged again in README.md.
 import numpy as np
 import tensorflow as tf
 
-from config import PROCESSED_DIR, BRIGHTNESS_RANGE, CONTRAST_RANGE
+from config import PROCESSED_DIR, BRIGHTNESS_RANGE, CONTRAST_RANGE, SEED
 import os
 
 
@@ -52,10 +52,10 @@ def _normalize_only(image, label):
     return image, label
 
 
-def make_tf_dataset(images, labels, training: bool, batch_size: int, augment_test: bool = False):
+def make_tf_dataset(images, labels, training: bool, batch_size: int, augment_test: bool = False, seed: int = SEED):
     ds = tf.data.Dataset.from_tensor_slices((images, labels))
     if training:
-        ds = ds.shuffle(buffer_size=len(images), seed=42, reshuffle_each_iteration=True)
+        ds = ds.shuffle(buffer_size=len(images), seed=seed, reshuffle_each_iteration=True)
         ds = ds.map(_augment_and_normalize, num_parallel_calls=tf.data.AUTOTUNE)
     else:
         map_fn = _augment_and_normalize if augment_test else _normalize_only
@@ -94,3 +94,19 @@ def clean_test_mask(test_files):
     with open(CLEAN_TEST_LIST) as f:
         clean = {_split_key(line.strip()) for line in f if line.strip()}
     return np.array([_split_key(str(p)) in clean for p in test_files])
+
+
+LEAKY_TRAIN_LIST = os.path.join(PROJECT_ROOT, "results", "leakage", "leaky_train_files.txt")
+
+
+def drop_leaked_train(x_train, y_train):
+    """
+    Remove every training image that has a copy in the test set, so that ALL
+    official test images can be scored honestly. This is better than only
+    filtering the test set, which leaves just 41 'no tumor' test images.
+    """
+    files = np.load(os.path.join(PROCESSED_DIR, "train_files.npy"))
+    with open(LEAKY_TRAIN_LIST) as f:
+        leaky = {_split_key(line.strip()) for line in f if line.strip()}
+    keep = np.array([_split_key(str(p)) not in leaky for p in files])
+    return x_train[keep], y_train[keep]
