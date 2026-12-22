@@ -24,7 +24,7 @@
   <img src="docs/assets/hero.png" alt="One MRI slice from each class: glioma, meningioma, no tumor, pituitary tumor" width="860">
 </p>
 
-I reproduced a [2025 *Cancers* paper](https://doi.org/10.3390/cancers17010121) that fine-tunes six ImageNet CNNs to sort brain MRI slices into **glioma, meningioma, pituitary tumor** or **no tumor**. Then I tested the benchmark and my own results: for leaked data, shortcuts, random luck and bugs.
+**This was my CWS (coursework) project for the Computer Vision course.** The task was a paper reproduction: I rebuilt the experiments of a [2025 *Cancers* paper](https://doi.org/10.3390/cancers17010121) that fine-tunes six ImageNet CNNs to sort brain MRI slices into **glioma, meningioma, pituitary tumor** or **no tumor**. I then went beyond the reproduction and tested the benchmark and my own results for leaked data, shortcuts, random luck and bugs.
 
 > **Not a medical device.** This is a learning project and must not be used for diagnosis.
 
